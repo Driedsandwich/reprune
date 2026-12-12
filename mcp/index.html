@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>Reprune · MCP</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <main class="wrap documentation standalone">
+    <p><a href="../index.html">Back to Reprune</a></p>
+    <h1>Reprune MCP server</h1>
+    <p>The local server exposes <code>shrink_undo_strand</code> over standard input and output.</p>
+    <p>From the repository root, install the locked dependencies and launch the server.</p>
+    <pre><code>npm ci
+node mcp/server.js</code></pre>
+    <p>Configure the MCP client to run <code>node</code> with <code>mcp/server.js</code> as its argument and the repository root as its working directory.</p>
+    <ul>
+      <li><a href="./server.js">Server source</a></li>
+      <li><a href="../api/shrink_undo_strand.json">Tool definition and JSON schemas</a></li>
+      <li><a href="../llms.txt">Action and result reference</a></li>
+    </ul>
+  </main>
+</body>
+</html>

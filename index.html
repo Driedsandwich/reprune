@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Watch Reprune shrink a pixel-editor recording while checking that the same bug survives.">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>Reprune · Same bug, fewer steps.</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="masthead wrap">
+    <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div>
+      <h1>Reprune</h1>
+      <p class="tagline">Same bug, fewer steps.</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="workbench" aria-label="Pixel editor bug demo">
+      <div class="workbench-header">
+        <h2 id="result-heading" tabindex="-1">
+          <span id="start-heading">Shrink a bug recording</span>
+          <span id="result-summary" hidden><span id="full-count"></span><span class="sr-only"> steps</span> <span aria-hidden="true">→</span><span class="sr-only"> to </span> <span class="key-result" id="short-count"></span><span class="result-dot" aria-hidden="true"> · </span><span class="sr-only">, </span><span id="outcome"></span></span>
+        </h2>
+        <button class="button primary" id="shrink" type="button" disabled>Shrink steps</button>
+        <button class="button" id="reset" type="button" hidden>Reset</button>
+      </div>
+
+      <noscript><p class="mode-note">Enable JavaScript to replay the sample and step through the shrink log.</p></noscript>
+      <div class="comparison">
+        <article class="panel" aria-labelledby="before-heading">
+          <div class="panel-heading">
+            <span class="panel-label">Before</span>
+            <h3 id="before-heading">All 10 steps</h3>
+          </div>
+          <figure class="canvas">
+            <table class="pixels" id="before-grid"><caption class="sr-only">Original recording canvas</caption></table>
+            <figcaption id="before-caption"></figcaption>
+          </figure>
+          <ol class="steps" id="before-list" role="list" aria-label="Original steps"></ol>
+        </article>
+        <article class="panel" aria-labelledby="after-heading">
+          <div class="panel-heading">
+            <span class="panel-label">After</span>
+            <h3 id="after-heading">Short recipe</h3>
+          </div>
+          <p class="placeholder" id="placeholder">Press Shrink to find the shortest recipe that still shows the bug</p>
+          <div id="short-result" hidden>
+            <figure class="canvas">
+              <table class="pixels" id="after-grid"><caption class="sr-only">Shortened recording canvas</caption></table>
+              <figcaption id="after-caption"></figcaption>
+            </figure>
+            <ol class="steps" id="after-list" role="list" aria-label="Short recipe steps"></ol>
+            <div class="recipe-controls">
+              <button class="button primary" id="replay" type="button"><span id="replay-label"></span></button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <details class="attempt-log" id="log" hidden>
+        <summary>Shrink log</summary>
+        <div class="log-body">
+          <div class="button-row">
+            <button class="button compact" id="previous" type="button" aria-disabled="true">Back</button>
+            <button class="button compact" id="next" type="button">Next</button>
+            <button class="button compact" id="play" type="button">Play log</button>
+          </div>
+          <progress id="log-progress" aria-label="Position in shrink log" max="1" value="1"></progress>
+          <div class="attempt">
+            <p class="attempt-count" id="log-count"></p>
+            <p class="attempt-title" id="log-title"></p>
+            <p id="log-candidate"></p>
+            <p id="log-explanation"></p>
+          </div>
+        </div>
+      </details>
+
+      <div class="mode-options">
+        <label class="mode">
+          <input id="v1" type="checkbox" disabled aria-describedby="mode-note">
+          <span>Use the first, broader bug check (v1)</span>
+        </label>
+        <p class="mode-note" id="mode-note">v1 accepts any difference between the final grids, so a blue fill turning black on Redo can stand in for the original Undo bug, which survived in only 171 of 300 benchmark recordings after shrinking.</p>
+        <p class="benchmark-link"><a href="./bench/RESULTS.md">Benchmark results</a></p>
+      </div>
+
+      <p class="sr-only" id="live" role="status" aria-live="polite" aria-atomic="true"></p>
+
+      <details class="manual" id="manual">
+        <summary>Try the steps by hand</summary>
+        <div class="manual-body">
+          <p id="manual-hint">Choose a colour and paint a cell, or use the canvas controls.</p>
+          <div class="manual-layout">
+            <table class="pixels" id="manual-grid"><caption class="sr-only">Paintable canvas</caption></table>
+            <div>
+              <label class="colour-label" for="paint-colour">Paint or fill colour</label>
+              <select id="paint-colour">
+                <option value="red">Red</option>
+                <option value="white">White</option>
+                <option value="black">Black</option>
+                <option value="blue">Blue</option>
+              </select>
+              <div class="button-row manual-buttons">
+                <button class="button compact" id="fill" type="button">Fill</button>
+                <button class="button compact" id="clearAll" type="button">Clear all</button>
+                <button class="button compact" id="undo" type="button">Undo</button>
+                <button class="button compact" id="redo" type="button">Redo</button>
+                <button class="button compact" id="reset-canvas" type="button">Reset canvas</button>
+              </div>
+              <p class="manual-feedback" id="manual-feedback"></p>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <div class="documentation">
+      <section aria-labelledby="how">
+        <h2 id="how">How it works</h2>
+        <p>The pixel editor records actions such as painting, clearing and undoing. Reprune tries removing groups of steps and replays what remains in two versions of the editor. It keeps a removal when Undo after Clear all still restores the target pixel as black where the correct editor restores red. At the end, it checks what happens when each remaining step is removed on its own.</p>
+      </section>
+
+      <section aria-labelledby="testing">
+        <h2 id="testing">How testing shaped it</h2>
+        <p>The builder ran these automated tests on generated recordings, without a user study.</p>
+        <table class="results-table">
+          <caption class="sr-only">Benchmark results for v1 and v2</caption>
+          <thead>
+            <tr><th scope="col">Metric</th><th scope="col">v1</th><th scope="col">v2</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Shortened recordings reproducing the original bug</th><td>171</td><td>300</td></tr>
+            <tr><th scope="row">Share reproducing the original bug</th><td>57.00%</td><td>100.00%</td></tr>
+            <tr><th scope="row">Mean actions before</th><td>20.44</td><td>20.44</td></tr>
+            <tr><th scope="row">Mean actions after</th><td>3.11</td><td>3.00</td></tr>
+            <tr><th scope="row">Oracle checks during shrinking</th><td>3658</td><td>3916</td></tr>
+            <tr><th scope="row">Model replays during shrinking</th><td>7316</td><td>7832</td></tr>
+          </tbody>
+        </table>
+        <ul class="finding-list">
+          <li>The original bug survived in more shortened recordings after v2 required the specific Undo failure.</li>
+          <li>The retention share rose when both versions’ results were scored using that same specific check.</li>
+          <li>Both versions started with the same recordings, so the mean starting length stayed the same.</li>
+          <li>The shortened lists averaged slightly fewer actions with v2.</li>
+          <li>The stricter check led the shrinker to try more candidate lists.</li>
+          <li>Every extra check ran both editor models, increasing the total number of replays.</li>
+        </ul>
+        <p><a href="./TESTING.md">Read the test and iteration notes</a></p>
+      </section>
+
+      <section aria-labelledby="agents">
+        <h2 id="agents">For AI agents</h2>
+        <ul class="resource-list">
+          <li><a href="./llms.txt">llms.txt</a><span>Read the action format, bug check and result fields.</span></li>
+          <li><a href="./api/shrink_undo_strand.json">API JSON Schema</a><span>Validate inputs and outputs using the schemas in the tool definition.</span></li>
+          <li><a href="./mcp/index.html">MCP folder</a><span>Run the same shrinker as a local tool over standard input and output.</span></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="prior">
+        <h2 id="prior">Prior work</h2>
+        <p>Reprune provides a student-facing screen that shows which steps were dropped and why each kept step matters.</p>
+        <ul class="resource-list prior-list">
+          <li><span>Andreas Zeller and Ralf Hildebrandt’s Delta Debugging work includes WYNOT, which reduced the actions behind a Mozilla crash.</span><a href="https://www.cs.toronto.edu/~chechik/courses18/csc410/delta-debugging.pdf">Simplifying and Isolating Failure-Inducing Input (2002)</a></li>
+          <li><span>Earlier GUI action-sequence minimisation research also includes work on reducing Android event traces.</span><a href="https://theory.stanford.edu/~aiken/publications/papers/fse16.pdf">Minimizing GUI Event Traces (FSE 2016)</a></li>
+          <li><span>Echo uses GUI state differences to reduce Android bug replay traces.</span><a href="https://yuleisui.github.io/publications/fse2019.pdf">Echo (ESEC/FSE 2019)</a></li>
+          <li><a href="https://www.debuggingbook.org/html/DeltaDebugger.html">The Debugging Book, Delta Debugging</a></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="credits">
+        <h2 id="credits">Credits</h2>
+        <p>The MCP server uses the Model Context Protocol TypeScript SDK (MIT). The page tests use jsdom (MIT). The builder used Ajv (MIT) to validate the original tool schemas. <a href="./NOTES.md">Dependency licence inventory</a></p>
+        <p>Built by a solo student entrant with AI coding agents (OpenAI Codex) writing the code and screen mock-ups under the entrant's direction.</p>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer wrap">
+    <p>Recording and replay run in your browser.</p>
+    <a href="./LICENSE">MIT licence</a>
+  </footer>
+  <script type="module">
+// core/editor.js
+const SIDE = 4;
+const CELL_COUNT = SIDE * SIDE;
+const COLOURS = Object.freeze(['white', 'black', 'red', 'blue']);
+
+const referenceModel = Object.freeze({});
+const buggyModel = Object.freeze({ undoClearRedAsBlack: true });
+
+// Used only by the measurement and its regression cases.
+const benchmarkModel = Object.freeze({
+  ...buggyModel,
+  redoBlueFillAsBlack: true,
+});
+
+function replay(actions, model = referenceModel) {
+  let grid = Array(CELL_COUNT).fill('white');
+  const undoStack = [];
+  const redoStack = [];
+  const frames = [{ grid: grid.slice(), historyIndex: null }];
+
+  for (const [index, action] of actions.entries()) {
+    let historyIndex = null;
+    switch (action.type) {
+      case 'paint':
+      case 'fill':
+      case 'clearAll': {
+        const before = grid;
+        if (action.type === 'paint') {
+          grid = grid.slice();
+          grid[action.cell] = action.colour;
+        } else {
+          const colour = action.type === 'fill' ? action.colour : 'white';
+          grid = Array(CELL_COUNT).fill(colour);
+        }
+        undoStack.push({ before, after: grid, action, index });
+        redoStack.length = 0;
+        break;
+      }
+      case 'undo': {
+        const edit = undoStack.pop();
+        if (!edit) break;
+        redoStack.push(edit);
+        historyIndex = edit.index;
+        grid = edit.before;
+        if (model.undoClearRedAsBlack && edit.action.type === 'clearAll') {
+          grid = grid.map((colour) => colour === 'red' ? 'black' : colour);
+        }
+        break;
+      }
+      case 'redo': {
+        const edit = redoStack.pop();
+        if (!edit) break;
+        undoStack.push(edit);
+        historyIndex = edit.index;
+        grid = edit.after;
+        if (model.redoBlueFillAsBlack &&
+            edit.action.type === 'fill' && edit.action.colour === 'blue') {
+          grid = Array(CELL_COUNT).fill('black');
+        }
+        break;
+      }
+      default:
+        throw new TypeError(`Unknown action: ${action.type}`);
+    }
+
+    frames.push({ grid: grid.slice(), historyIndex });
+  }
+
+  return frames;
+}
+
+// core/oracles.js
+function evaluateV1(actions, model = buggyModel) {
+  const reference = replay(actions, referenceModel).at(-1).grid;
+  const buggy = replay(actions, model).at(-1).grid;
+  const differences = reference.flatMap((colour, cell) =>
+    colour === buggy[cell] ? [] : [{ cell, reference: colour, buggy: buggy[cell] }]
+  );
+  const matches = differences.length > 0;
+  return {
+    matches,
+    reason: matches ? 'final_grids_differ' : 'final_grids_match',
+    explanation: matches ? 'The final grids differ.' : 'The final grids match.',
+    differences,
+  };
+}
+
+function evaluateV2(actions, targetCell, model = buggyModel) {
+  const reference = replay(actions, referenceModel);
+  const buggy = replay(actions, model);
+  let miss = {
+    matches: false,
+    reason: 'no_undo',
+    explanation: 'The candidate has no Undo action.',
+  };
+
+  for (const [undoIndex, action] of actions.entries()) {
+    if (action.type !== 'undo') continue;
+    if (miss.reason === 'no_undo') {
+      miss = {
+        matches: false,
+        reason: 'no_clear_then_undo',
+        explanation: 'No Undo immediately reverses a Clear all.',
+      };
+    }
+    const clearIndex = undoIndex - 1;
+    if (actions[clearIndex]?.type !== 'clearAll' ||
+        reference[undoIndex + 1].historyIndex !== clearIndex ||
+        buggy[undoIndex + 1].historyIndex !== clearIndex) continue;
+
+    const evidence = {
+      clearIndex,
+      undoIndex,
+      targetCell,
+      beforeReference: reference[clearIndex].grid[targetCell],
+      beforeBuggy: buggy[clearIndex].grid[targetCell],
+      afterReference: reference[undoIndex + 1].grid[targetCell],
+      afterBuggy: buggy[undoIndex + 1].grid[targetCell],
+    };
+    if (evidence.beforeReference !== 'red' || evidence.beforeBuggy !== 'red') {
+      if (miss.reason !== 'target_not_restored_as_black') {
+        miss = {
+          matches: false,
+          reason: 'target_not_red_before_clear',
+          explanation: 'The target cell must be red in both grids before Clear all.',
+          evidence,
+        };
+      }
+      continue;
+    }
+    if (evidence.afterReference === 'red' && evidence.afterBuggy === 'black') {
+      return {
+        matches: true,
+        reason: 'target_mismatch',
+        explanation: 'Undo restored the target cell as black. The reference restored red.',
+        evidence,
+      };
+    }
+    miss = {
+      matches: false,
+      reason: 'target_not_restored_as_black',
+      explanation: 'After Undo, the target cell must be red in the reference and black in the buggy grid.',
+      evidence,
+    };
+  }
+  return miss;
+}
+
+// core/ddmin.js
+// Tries complements of increasingly fine partitions and preserves original order.
+function ddmin(actions, oracle) {
+  let keptIndices = actions.map((_, index) => index);
+  const log = [];
+
+  function tryRemoval(start, end) {
+    const removedIndices = keptIndices.slice(start, end);
+    const candidateIndices = keptIndices.slice(0, start).concat(keptIndices.slice(end));
+    const outcome = oracle(candidateIndices.map((index) => actions[index]));
+    const result = typeof outcome === 'boolean'
+      ? {
+          matches: outcome,
+          reason: outcome ? 'oracle_match' : 'oracle_miss',
+          explanation: outcome ? 'The oracle matched.' : 'The oracle did not match.',
+        }
+      : outcome;
+    const entry = { candidateIndices, removedIndices, result };
+    log.push(entry);
+    return entry;
+  }
+
+  if (!tryRemoval(0, 0).result.matches) {
+    return { status: 'not_reproduced', actions: actions.slice(), keptIndices, log, necessity: [] };
+  }
+
+  let granularity = 2;
+  let necessity = [];
+  while (keptIndices.length > 0) {
+    const size = keptIndices.length;
+    const groups = Math.min(granularity, size);
+    const roundStart = log.length;
+    let accepted = false;
+    for (let group = 0; group < groups; group += 1) {
+      const start = Math.floor(group * size / groups);
+      const end = Math.floor((group + 1) * size / groups);
+      const entry = tryRemoval(start, end);
+      if (entry.result.matches) {
+        keptIndices = entry.candidateIndices;
+        granularity = Math.max(2, groups - 1);
+        accepted = true;
+        break;
+      }
+    }
+
+    if (accepted) continue;
+    if (groups === size) {
+      necessity = log.slice(roundStart).map((entry, offset) => ({
+        index: entry.removedIndices[0],
+        attempt: roundStart + offset,
+        reason: entry.result.explanation,
+      }));
+      break;
+    }
+    granularity = Math.min(size, groups * 2);
+  }
+
+  return {
+    status: 'reproduced',
+    actions: keptIndices.map((index) => actions[index]),
+    keptIndices,
+    log,
+    necessity,
+  };
+}
+
+// core/index.js
+function hasKeys(value, keys) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+function isCell(value) {
+  return Number.isInteger(value) && value >= 0 && value < CELL_COUNT;
+}
+
+function isAction(action) {
+  switch (action?.type) {
+    case 'paint':
+      return hasKeys(action, ['type', 'cell', 'colour']) &&
+        isCell(action.cell) && COLOURS.includes(action.colour);
+    case 'fill':
+      return hasKeys(action, ['type', 'colour']) && COLOURS.includes(action.colour);
+    case 'clearAll':
+    case 'undo':
+    case 'redo':
+      return hasKeys(action, ['type']);
+    default:
+      return false;
+  }
+}
+
+function shrinkRecording(input) {
+  if (!hasKeys(input, ['actions', 'targetCell']) ||
+      !Array.isArray(input.actions) || !isCell(input.targetCell)) {
+    throw new TypeError('Provide an actions array and a targetCell integer from 0 through 15.');
+  }
+
+  const { actions, targetCell } = input;
+  for (const [index, action] of actions.entries()) {
+    if (!isAction(action)) throw new TypeError(`Invalid action at index ${index}.`);
+  }
+
+  return { targetCell, ...ddmin(actions, (candidate) => evaluateV2(candidate, targetCell)) };
+}
+
+// core/sample.js
+const sample = Object.freeze({
+  targetCell: 5,
+  actions: Object.freeze([
+    { type: 'paint', cell: 3, colour: 'blue' },
+    { type: 'fill', colour: 'white' },
+    { type: 'paint', cell: 12, colour: 'black' },
+    { type: 'paint', cell: 5, colour: 'red' },
+    { type: 'paint', cell: 9, colour: 'blue' },
+    { type: 'clearAll' },
+    { type: 'undo' },
+    { type: 'paint', cell: 15, colour: 'blue' },
+    { type: 'undo' },
+    { type: 'paint', cell: 2, colour: 'white' },
+  ].map(Object.freeze)),
+});
+
+// bench/cases.js
+const contrastCase = {
+  targetCell: 5,
+  actions: [
+    { type: 'paint', cell: 0, colour: 'blue' },
+    { type: 'paint', cell: 5, colour: 'red' },
+    { type: 'clearAll' },
+    { type: 'undo' },
+    { type: 'paint', cell: 0, colour: 'white' },
+    { type: 'clearAll' },
+    { type: 'paint', cell: 3, colour: 'black' },
+    { type: 'fill', colour: 'blue' },
+    { type: 'undo' },
+    { type: 'redo' },
+  ],
+};
+
+// Reprune interface.
+const get = (id) => document.getElementById(id);
+const shrinkButton = get('shrink');
+const replayButton = get('replay');
+const resetButton = get('reset');
+const afterGrid = get('after-grid');
+const logPanel = get('log');
+const previousButton = get('previous');
+const nextButton = get('next');
+const playButton = get('play');
+const modeControl = get('v1');
+const paintColour = get('paint-colour');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+let recording;
+let result;
+let afterCells;
+let shortTrack;
+let shortFrame;
+let cursor = 0;
+let logTimer = null;
+let replayTimer = null;
+let manualActions = [];
+
+function coordinate(cell) {
+  return String.fromCharCode(65 + cell % SIDE) + (Math.floor(cell / SIDE) + 1);
+}
+
+function actionLabel(action) {
+  switch (action.type) {
+    case 'paint': return 'Paint ' + coordinate(action.cell) + ' ' + action.colour;
+    case 'fill': return 'Fill ' + action.colour;
+    case 'clearAll': return 'Clear all';
+    case 'undo': return 'Undo';
+    case 'redo': return 'Redo';
+  }
+}
+
+function makeElement(tag, content, className) {
+  const node = document.createElement(tag);
+  if (content) node.textContent = content;
+  if (className) node.className = className;
+  return node;
+}
+
+function announce(message) {
+  get('live').textContent = message;
+}
+
+function createGrid(table, onPaint) {
+  const header = table.createTHead().insertRow();
+  header.insertCell();
+  for (let column = 0; column < SIDE; column += 1) {
+    const label = makeElement('th', coordinate(column)[0]);
+    label.scope = 'col';
+    header.append(label);
+  }
+
+  const cells = [];
+  const body = table.createTBody();
+  for (let row = 0; row < SIDE; row += 1) {
+    const line = body.insertRow();
+    const label = makeElement('th', String(row + 1));
+    label.scope = 'row';
+    line.append(label);
+    for (let column = 0; column < SIDE; column += 1) {
+      const index = row * SIDE + column;
+      const cell = line.insertCell();
+      const marker = makeElement('span', '!', 'mismatch-mark');
+      marker.setAttribute('aria-hidden', 'true');
+      const content = makeElement(onPaint ? 'button' : 'span', '', onPaint ? '' : 'sr-only');
+      if (onPaint) {
+        content.type = 'button';
+        content.addEventListener('click', () => onPaint(index));
+        content.addEventListener('keydown', (event) => {
+          const neighbour = {
+            ArrowUp: row > 0 ? index - SIDE : index,
+            ArrowDown: row < SIDE - 1 ? index + SIDE : index,
+            ArrowLeft: column > 0 ? index - 1 : index,
+            ArrowRight: column < SIDE - 1 ? index + 1 : index,
+          };
+          if (!Object.hasOwn(neighbour, event.key)) return;
+          event.preventDefault();
+          cells[neighbour[event.key]].content.focus();
+        });
+        content.append(marker);
+        cell.append(content);
+      } else {
+        cell.append(content, marker);
+      }
+      cells.push({ cell, content, marker });
+    }
+  }
+  if (onPaint) table.classList.add('editable');
+  return cells;
+}
+
+function makeTrack(actions) {
+  return {
+    expected: replay(actions, referenceModel),
+    observed: replay(actions, recording.model),
+  };
+}
+
+function drawGrid(cells, track, position) {
+  const expected = track.expected[position].grid;
+  const observed = track.observed[position].grid;
+  let differences = 0;
+
+  for (const [index, { cell, content, marker }] of cells.entries()) {
+    const colour = observed[index];
+    const mismatch = colour !== expected[index];
+    differences += Number(mismatch);
+    cell.dataset.colour = colour;
+    cell.dataset.mismatch = String(mismatch);
+    marker.hidden = !mismatch;
+
+    const description = coordinate(index) + ', ' + colour +
+      (mismatch ? ', expected ' + expected[index] : '');
+    if (content.tagName === 'BUTTON') {
+      content.setAttribute('aria-label', 'Paint ' + description);
+    } else {
+      content.textContent = description;
+    }
+  }
+
+  const target = recording.targetCell;
+  const targetMatches = observed[target] === expected[target];
+  const targetName = coordinate(target);
+  return {
+    differences,
+    message: targetMatches
+      ? targetName + ' is ' + observed[target]
+      : targetName + ' · ' + observed[target] + ' instead of ' + expected[target],
+  };
+}
+
+function captionCanvas(element, info, context, comparison) {
+  const marker = makeElement('span', '!', 'bug-mark');
+  marker.setAttribute('aria-hidden', 'true');
+  const group = makeElement('strong', info.message);
+  const differenceText = info.differences > 1
+    ? ' · ' + info.differences + ' pixels differ'
+    : '';
+  element.replaceChildren();
+  if (info.differences) element.append(marker);
+  element.append(group, makeElement('small', context + differenceText));
+  if (comparison) element.append(makeElement('small', comparison, 'comparison-caption'));
+}
+
+const beforeCells = createGrid(get('before-grid'));
+const manualCells = createGrid(get('manual-grid'), (cell) => {
+  recordManual({ type: 'paint', cell, colour: paintColour.value });
+});
+
+function makeStep(number, label) {
+  const item = makeElement('li');
+  const copy = makeElement('div', '', 'step-copy');
+  copy.append(makeElement('span', label, 'step-action'));
+  item.append(makeElement('span', number + '.', 'step-number'), copy);
+  return { item, copy };
+}
+
+function renderOriginalSteps() {
+  const kept = new Set(result?.keptIndices);
+  const items = recording.actions.map((action, index) => {
+    const { item, copy } = makeStep(index + 1, actionLabel(action));
+    if (result) {
+      const included = kept.has(index);
+      if (!included) item.classList.add('dropped');
+      copy.append(makeElement('small', included ? 'Kept' : 'Dropped', 'step-status'));
+    }
+    return item;
+  });
+  get('before-list').replaceChildren(...items);
+}
+
+function renderRecipe() {
+  const explanations = {
+    target_not_red_before_clear: 'Makes B2 red before clearing.',
+    no_clear_then_undo: 'Lets Undo reverse Clear all.',
+    no_undo: 'Triggers the B2 bug.',
+    final_grids_match: 'Without it, the final grids match.',
+  };
+  const items = result.necessity.map(({ index, attempt, reason }, position) => {
+    const { item, copy } = makeStep(position + 1, actionLabel(result.actions[position]));
+    const failedCheck = result.log[attempt].result.reason;
+    copy.append(
+      makeElement('small', 'was step ' + (index + 1), 'step-origin'),
+      makeElement('small', explanations[failedCheck] ?? reason, 'step-reason'),
+    );
+    return item;
+  });
+  get('after-list').replaceChildren(...items);
+}
+
+function showShortResult() {
+  const info = drawGrid(afterCells, shortTrack, shortFrame);
+  const step = result.actions[shortFrame - 1];
+  const comparison = recording.broad
+    ? 'The short recipe shows the Redo bug. The original run shows the B2 Undo bug.'
+    : 'B2 is the same bug in both runs; other cells may differ.';
+  captionCanvas(get('after-caption'), info, 'After ' + actionLabel(step) + ' · step ' + shortFrame, comparison);
+  return info;
+}
+
+function renderResult() {
+  afterCells = createGrid(afterGrid);
+  shortTrack = makeTrack(result.actions);
+  shortFrame = recording.broad
+    ? result.actions.length
+    : evaluateV2(result.actions, recording.targetCell, recording.model).evidence.undoIndex + 1;
+
+  get('full-count').textContent = recording.actions.length;
+  get('short-count').textContent = result.actions.length + ' steps';
+  get('outcome').textContent = recording.broad ? 'different bug' : 'same bug';
+  get('replay-label').textContent = 'Replay these ' + result.actions.length;
+  get('manual-hint').textContent = recording.broad
+    ? 'Choose blue, select Fill, then Undo and Redo.'
+    : 'Choose red, paint B2, select Clear all, then select Undo.';
+  renderOriginalSteps();
+  renderRecipe();
+  showShortResult();
+  renderLog(false);
+
+  get('start-heading').hidden = true;
+  get('result-summary').hidden = false;
+  get('placeholder').hidden = true;
+  get('short-result').hidden = false;
+  resetButton.hidden = false;
+  logPanel.hidden = false;
+}
+
+function renderLog(speak = true) {
+  const entry = result.log[cursor];
+  const { candidateIndices, removedIndices, result: check } = entry;
+  const notes = removedIndices.map((index) => index + 1).join(', ');
+  const action = removedIndices.length ? 'Try removing ' + notes : 'Check the full recording';
+  const outcome = check.matches
+    ? (removedIndices.length ? '✓ Removal accepted' : '✓ Starting check passed')
+    : '× Removal rejected';
+  const candidate = 'Candidate steps ' + (candidateIndices.map((index) => index + 1).join(', ') || 'none') + '.';
+  const position = 'Check ' + (cursor + 1) + ' of ' + result.log.length;
+  const progress = get('log-progress');
+  progress.max = result.log.length;
+  progress.value = cursor + 1;
+  get('log-count').textContent = position;
+  get('log-title').textContent = action + ' · ' + outcome;
+  get('log-candidate').textContent = candidate;
+  get('log-explanation').textContent = check.explanation;
+  previousButton.setAttribute('aria-disabled', String(cursor === 0));
+  nextButton.setAttribute('aria-disabled', String(cursor === result.log.length - 1));
+  if (speak) announce(position + '. ' + action + '. ' + outcome + '. ' + candidate + ' ' + check.explanation);
+}
+
+function stopLog() {
+  clearInterval(logTimer);
+  logTimer = null;
+  playButton.textContent = 'Play log';
+}
+
+function moveLogTo(position) {
+  if (position < 0 || position >= result.log.length) return;
+  cursor = position;
+  renderLog();
+  if (cursor === result.log.length - 1) stopLog();
+}
+
+function stopReplay() {
+  if (replayTimer === null) return;
+  clearInterval(replayTimer);
+  replayTimer = null;
+  get('replay-label').textContent = 'Replay these ' + result.actions.length;
+  get('after-list').querySelector('[aria-current]')?.removeAttribute('aria-current');
+  return showShortResult();
+}
+
+function showReplayStep(position) {
+  const info = drawGrid(afterCells, shortTrack, position);
+  const name = position === 0 ? 'Blank canvas' : actionLabel(result.actions[position - 1]);
+  const context = position === 0
+    ? name
+    : 'Replay ' + position + '/' + result.actions.length + ' · ' + name;
+  captionCanvas(get('after-caption'), info, context);
+  const list = get('after-list');
+  list.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  if (position > 0) list.children[position - 1].setAttribute('aria-current', 'step');
+  announce(context + '. ' + info.message + '.');
+}
+
+function playReplay() {
+  stopLog();
+  if (replayTimer !== null) {
+    stopReplay();
+    announce('Replay stopped. Showing the shortened recording result.');
+    return;
+  }
+  shortTrack = makeTrack(result.actions);
+  if (reducedMotion.matches) {
+    const info = showShortResult();
+    announce('Replay complete. ' + info.message + '.');
+    return;
+  }
+
+  let position = 0;
+  get('replay-label').textContent = 'Stop replay';
+  showReplayStep(position);
+  replayTimer = setInterval(() => {
+    position += 1;
+    showReplayStep(position);
+    if (position === result.actions.length) {
+      const info = stopReplay();
+      announce('Replay complete. ' + info.message + '.');
+    }
+  }, 650);
+}
+
+function runShrink() {
+  result = recording.broad
+    ? ddmin(recording.actions, (actions) => evaluateV1(actions, recording.model))
+    : shrinkRecording({ actions: recording.actions, targetCell: recording.targetCell });
+  renderResult();
+}
+
+function renderManual() {
+  const info = drawGrid(manualCells, makeTrack(manualActions), manualActions.length);
+  get('manual-feedback').textContent = info.message + '.' +
+    (info.differences > 1 ? ' ' + info.differences + ' pixels differ.' : '');
+  return get('manual-feedback').textContent;
+}
+
+function recordManual(action) {
+  manualActions.push(action);
+  announce(actionLabel(action) + '. ' + renderManual());
+}
+
+function selectRecording() {
+  stopLog();
+  stopReplay();
+  result = undefined;
+  shortTrack = undefined;
+  afterCells = undefined;
+  cursor = 0;
+
+  const broad = modeControl.checked;
+  recording = broad
+    ? { ...contrastCase, model: benchmarkModel, broad }
+    : { ...sample, model: buggyModel, broad };
+  const originalCheck = evaluateV2(recording.actions, recording.targetCell, recording.model);
+  const originalFrame = originalCheck.evidence.undoIndex + 1;
+  const before = drawGrid(beforeCells, makeTrack(recording.actions), originalFrame);
+  captionCanvas(get('before-caption'), before, 'After Undo · step ' + originalFrame);
+  renderOriginalSteps();
+
+  get('start-heading').hidden = false;
+  get('result-summary').hidden = true;
+  get('placeholder').hidden = false;
+  get('short-result').hidden = true;
+  shrinkButton.hidden = false;
+  resetButton.hidden = true;
+  logPanel.hidden = true;
+  logPanel.open = false;
+  get('manual').open = false;
+
+  afterGrid.replaceChildren(afterGrid.caption);
+  for (const id of ['full-count', 'short-count', 'outcome', 'replay-label', 'after-caption',
+    'after-list', 'log-count', 'log-title', 'log-candidate', 'log-explanation']) {
+    get(id).replaceChildren();
+  }
+
+  get('manual-hint').textContent = 'Choose a colour and paint a cell, or use the canvas controls.';
+  paintColour.value = broad ? 'blue' : 'red';
+  manualActions = [];
+  renderManual();
+}
+
+shrinkButton.addEventListener('click', () => {
+  runShrink();
+  shrinkButton.hidden = true;
+  get('result-heading').focus();
+});
+
+replayButton.addEventListener('click', playReplay);
+resetButton.addEventListener('click', () => {
+  selectRecording();
+  shrinkButton.focus();
+  announce('Demo reset. The original recording is ready to shrink again.');
+});
+modeControl.addEventListener('change', () => {
+  selectRecording();
+  announce(recording.broad
+    ? 'v1 enabled. Press Shrink steps to check the benchmark recording.'
+    : 'v2 enabled. Press Shrink steps to check the original recording.');
+});
+logPanel.addEventListener('toggle', () => {
+  if (!logPanel.open) stopLog();
+});
+
+previousButton.addEventListener('click', () => {
+  if (previousButton.getAttribute('aria-disabled') === 'true') return;
+  stopLog();
+  moveLogTo(cursor - 1);
+});
+nextButton.addEventListener('click', () => {
+  if (nextButton.getAttribute('aria-disabled') === 'true') return;
+  stopLog();
+  moveLogTo(cursor + 1);
+});
+playButton.addEventListener('click', () => {
+  if (logTimer !== null) {
+    stopLog();
+    announce('Shrink log paused at check ' + (cursor + 1) + '.');
+    return;
+  }
+  stopReplay();
+  if (cursor === result.log.length - 1) moveLogTo(0);
+  playButton.textContent = 'Pause log';
+  logTimer = setInterval(() => moveLogTo(cursor + 1), 1450);
+});
+
+get('fill').addEventListener('click', () => recordManual({ type: 'fill', colour: paintColour.value }));
+for (const type of ['clearAll', 'undo', 'redo']) {
+  get(type).addEventListener('click', () => recordManual({ type }));
+}
+get('reset-canvas').addEventListener('click', () => {
+  manualActions = [];
+  announce('Canvas reset. ' + renderManual());
+});
+
+function updateMotionControls() {
+  playButton.hidden = reducedMotion.matches;
+  if (reducedMotion.matches) {
+    stopLog();
+    stopReplay();
+  }
+}
+
+reducedMotion.addEventListener('change', updateMotionControls);
+updateMotionControls();
+selectRecording();
+shrinkButton.disabled = false;
+modeControl.disabled = false;
+  </script>
+</body>
+</html>

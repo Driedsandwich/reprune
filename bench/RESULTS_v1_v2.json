@@ -1,0 +1,229 @@
+{
+  "seed": 334461,
+  "cases": 300,
+  "inputLength": {
+    "min": 10,
+    "max": 30
+  },
+  "v1": {
+    "reproducedOriginal": 171,
+    "sharePercent": "57.00",
+    "meanBefore": "20.44",
+    "meanAfter": "3.11",
+    "oracleChecks": 3658,
+    "replays": 7316
+  },
+  "v2": {
+    "reproducedOriginal": 300,
+    "sharePercent": "100.00",
+    "meanBefore": "20.44",
+    "meanAfter": "3.00",
+    "oracleChecks": 3916,
+    "replays": 7832
+  },
+  "contrast": {
+    "targetCell": 5,
+    "originalActions": [
+      {
+        "type": "paint",
+        "cell": 0,
+        "colour": "blue"
+      },
+      {
+        "type": "paint",
+        "cell": 5,
+        "colour": "red"
+      },
+      {
+        "type": "clearAll"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "paint",
+        "cell": 0,
+        "colour": "white"
+      },
+      {
+        "type": "clearAll"
+      },
+      {
+        "type": "paint",
+        "cell": 3,
+        "colour": "black"
+      },
+      {
+        "type": "fill",
+        "colour": "blue"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "redo"
+      }
+    ],
+    "originalV2": {
+      "matches": true,
+      "reason": "target_mismatch",
+      "explanation": "Undo restored the target cell as black. The reference restored red.",
+      "evidence": {
+        "clearIndex": 2,
+        "undoIndex": 3,
+        "targetCell": 5,
+        "beforeReference": "red",
+        "beforeBuggy": "red",
+        "afterReference": "red",
+        "afterBuggy": "black"
+      }
+    },
+    "v1": {
+      "actions": [
+        {
+          "type": "fill",
+          "colour": "blue"
+        },
+        {
+          "type": "undo"
+        },
+        {
+          "type": "redo"
+        }
+      ],
+      "v1": {
+        "matches": true,
+        "reason": "final_grids_differ",
+        "explanation": "The final grids differ.",
+        "differences": [
+          {
+            "cell": 0,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 1,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 2,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 3,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 4,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 5,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 6,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 7,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 8,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 9,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 10,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 11,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 12,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 13,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 14,
+            "reference": "blue",
+            "buggy": "black"
+          },
+          {
+            "cell": 15,
+            "reference": "blue",
+            "buggy": "black"
+          }
+        ]
+      },
+      "v2": {
+        "matches": false,
+        "reason": "no_clear_then_undo",
+        "explanation": "No Undo immediately reverses a Clear all."
+      }
+    },
+    "v2": {
+      "actions": [
+        {
+          "type": "paint",
+          "cell": 5,
+          "colour": "red"
+        },
+        {
+          "type": "clearAll"
+        },
+        {
+          "type": "undo"
+        }
+      ],
+      "v1": {
+        "matches": true,
+        "reason": "final_grids_differ",
+        "explanation": "The final grids differ.",
+        "differences": [
+          {
+            "cell": 5,
+            "reference": "red",
+            "buggy": "black"
+          }
+        ]
+      },
+      "v2": {
+        "matches": true,
+        "reason": "target_mismatch",
+        "explanation": "Undo restored the target cell as black. The reference restored red.",
+        "evidence": {
+          "clearIndex": 1,
+          "undoIndex": 2,
+          "targetCell": 5,
+          "beforeReference": "red",
+          "beforeBuggy": "red",
+          "afterReference": "red",
+          "afterBuggy": "black"
+        }
+      }
+    }
+  }
+}

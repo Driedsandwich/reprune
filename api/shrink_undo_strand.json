@@ -1,0 +1,175 @@
+{
+  "name": "shrink_undo_strand",
+  "description": "Shrink a 4×4 pixel-editor recording while preserving the red-to-black Undo after Clear all at the specified cell. Returns the ordered reproducer, each attempted removal, and the reason each remaining action is needed.",
+  "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["actions", "targetCell"],
+    "properties": {
+      "actions": {
+        "type": "array",
+        "description": "Chronological actions from a blank white grid.",
+        "items": { "$ref": "#/$defs/action" }
+      },
+      "targetCell": { "$ref": "#/$defs/cell" }
+    },
+    "$defs": {
+      "cell": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 15,
+        "description": "Row-major, with 0 at the top left and 15 at the bottom right."
+      },
+      "colour": { "enum": ["white", "black", "red", "blue"] },
+      "action": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "cell", "colour"],
+            "properties": {
+              "type": { "const": "paint" },
+              "cell": { "$ref": "#/$defs/cell" },
+              "colour": { "$ref": "#/$defs/colour" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "colour"],
+            "properties": {
+              "type": { "const": "fill" },
+              "colour": { "$ref": "#/$defs/colour" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": { "type": { "enum": ["clearAll", "undo", "redo"] } }
+          }
+        ]
+      }
+    }
+  },
+  "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["status", "targetCell", "actions", "keptIndices", "log", "necessity"],
+    "properties": {
+      "status": {
+        "enum": ["reproduced", "not_reproduced"],
+        "description": "If the input fails the oracle, actions and keptIndices describe the unchanged input."
+      },
+      "targetCell": { "$ref": "#/$defs/cell" },
+      "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+      "keptIndices": { "$ref": "#/$defs/indices" },
+      "log": {
+        "type": "array",
+        "description": "Ordered replay checks. Entry 0 checks the complete input.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["candidateIndices", "removedIndices", "result"],
+          "properties": {
+            "candidateIndices": { "$ref": "#/$defs/indices" },
+            "removedIndices": { "$ref": "#/$defs/indices" },
+            "result": { "$ref": "#/$defs/oracleResult" }
+          }
+        }
+      },
+      "necessity": {
+        "type": "array",
+        "description": "A failed single-removal replay for each kept action, in kept order, after successful shrinking.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["index", "attempt", "reason"],
+          "properties": {
+            "index": { "$ref": "#/$defs/index" },
+            "attempt": { "$ref": "#/$defs/index" },
+            "reason": { "type": "string" }
+          }
+        }
+      }
+    },
+    "$defs": {
+      "cell": { "type": "integer", "minimum": 0, "maximum": 15 },
+      "colour": { "enum": ["white", "black", "red", "blue"] },
+      "action": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "cell", "colour"],
+            "properties": {
+              "type": { "const": "paint" },
+              "cell": { "$ref": "#/$defs/cell" },
+              "colour": { "$ref": "#/$defs/colour" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "colour"],
+            "properties": {
+              "type": { "const": "fill" },
+              "colour": { "$ref": "#/$defs/colour" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": { "type": { "enum": ["clearAll", "undo", "redo"] } }
+          }
+        ]
+      },
+      "index": { "type": "integer", "minimum": 0 },
+      "indices": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": { "$ref": "#/$defs/index" },
+        "description": "Zero-based action indices in the original recording."
+      },
+      "oracleResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["matches", "reason", "explanation"],
+        "properties": {
+          "matches": { "type": "boolean" },
+          "reason": {
+            "enum": [
+              "target_mismatch",
+              "no_undo",
+              "no_clear_then_undo",
+              "target_not_red_before_clear",
+              "target_not_restored_as_black"
+            ]
+          },
+          "explanation": { "type": "string" },
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "clearIndex", "undoIndex", "targetCell", "beforeReference", "beforeBuggy",
+              "afterReference", "afterBuggy"
+            ],
+            "properties": {
+              "clearIndex": { "$ref": "#/$defs/index" },
+              "undoIndex": { "$ref": "#/$defs/index" },
+              "targetCell": { "$ref": "#/$defs/cell" },
+              "beforeReference": { "$ref": "#/$defs/colour" },
+              "beforeBuggy": { "$ref": "#/$defs/colour" },
+              "afterReference": { "$ref": "#/$defs/colour" },
+              "afterBuggy": { "$ref": "#/$defs/colour" }
+            },
+            "description": "The action offsets in this object are relative to the replay candidate."
+          }
+        }
+      }
+    }
+  }
+}

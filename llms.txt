@@ -1,0 +1,30 @@
+# Reprune
+
+Give shrink_undo_strand a recording from the 4×4 pixel editor and a targetCell
+from 0 through 15. Cells are numbered row by row from the top left. Each replay
+starts with a white grid and empty history. Actions use these JSON shapes.
+
+- {"type":"paint","cell":5,"colour":"red"}
+- {"type":"fill","colour":"blue"}
+- {"type":"clearAll"}
+- {"type":"undo"}
+- {"type":"redo"}
+
+Use white, black, red, or blue. The tool looks for an Undo immediately after
+Clear all. The target cell must be red just before Clear all in both editor
+models. Just after Undo, the reference must show red and the buggy model black.
+
+The successful result gives an ordered action list that still causes that
+failure. Removing any single kept action from that list makes this particular
+failure disappear. Use actions as the steps to reproduce from a fresh grid.
+The keptIndices and log indices identify original actions, starting at 0.
+Each log entry shows the candidate, what was removed in that attempt, and
+the oracle result. Evidence offsets refer to positions within that candidate.
+Each necessity entry links to a failed single-removal attempt by its
+zero-based log index. If status is not_reproduced, the input failed to show
+the requested bug and the tool returns it unchanged with a reason in log[0].
+
+The JSON tool definition is api/shrink_undo_strand.json. From the files
+directory, run npm ci once to install the MCP SDK, then point an MCP client to
+node with mcp/server.js as its argument and files as its working directory.
+The server uses standard input and output and exposes one tool.
