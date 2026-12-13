@@ -68,7 +68,7 @@ Reprune provides a student-facing screen that shows which steps were dropped and
 
 The MCP server uses the Model Context Protocol TypeScript SDK (MIT). The page tests use jsdom (MIT), and the original delivery used Ajv (MIT) for schema checks. [Original dependency notes](NOTES.md)
 
-Built by a solo student entrant with AI coding agents (OpenAI Codex) writing the code and screen mock-ups under the entrant's direction.
+Built by a solo student entrant. AI coding agents (OpenAI Codex) wrote the code and screen mock-ups under the entrant's direction. Claude Code (Anthropic) coordinated the agents, re-ran and reviewed the tests and screenshots, and recorded the demo video.
 
 ## License
 
